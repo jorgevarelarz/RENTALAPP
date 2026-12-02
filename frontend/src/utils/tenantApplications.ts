@@ -29,12 +29,12 @@ const valid = (value?: string) => {
   return Number.isNaN(d.getTime()) ? null : d;
 };
 
-/** «el martes, 13 de octubre a las 10:00» (en hora de quien mira). */
+/** «el martes, 13 de octubre a las 10:00» (en hora de Madrid). */
 export function visitWhen(value?: string): string {
   const d = valid(value);
   if (!d) return '';
-  const day = d.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
-  const time = d.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+  const day = d.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Madrid' });
+  const time = d.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' });
   return `el ${day} a las ${time}`;
 }
 

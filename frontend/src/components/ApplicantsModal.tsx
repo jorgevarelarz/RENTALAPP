@@ -32,7 +32,7 @@ const fmtDate = (value?: string) => {
   if (!value) return '';
   const d = new Date(value);
   if (Number.isNaN(d.getTime())) return '';
-  return d.toLocaleString('es-ES', { dateStyle: 'medium', timeStyle: 'short' });
+  return d.toLocaleString('es-ES', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/Madrid' });
 };
 
 function statusLabel(app: Application): { text: string; className: string } {
