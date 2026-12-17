@@ -1537,3 +1537,9 @@ Rules:
 - `ai.service.ts` (descripciones + health) y `assistant.service.ts` (Clara) pasan por él. Health devuelve también `provider`.
 - Producción NO tiene ninguna clave de IA (ni Google ni Anthropic): la IA no funciona hoy. Jorge pide créditos de Claude for Startups; cuando lleguen: desplegar esta rama + `ANTHROPIC_API_KEY` en `.env.valeris`.
 - Tests: `ai.routes.test.ts` y nuevo `llm.service.test.ts` OK; `tsc --noEmit` OK.
+
+## 2026-12-02 — FAC-163: visitas en hora de Madrid (Claude Code, builder de la fábrica)
+- `ApplicantsModal.fmtDate` y `utils/tenantApplications.visitWhen` formatean con `timeZone: 'Europe/Madrid'` (antes, zona del navegador: en el CI en UTC salía «9:00» y fallaba el test de ApplicantsModal).
+- Tests con horas concretas, sin `\d{2}`: `ApplicantsModal.test.tsx` (17:30 / 10:00) y `pages/tenant/__tests__/Applications.test.tsx` (10:00 y 17:30).
+- Verificación: vitest completo 77 ficheros / 323 tests verde con `TZ=UTC` y `TZ=Europe/Madrid`; jest 109 suites / 552 tests; `tsc --noEmit`, lint, build del frontend e institution-frontend OK.
+- Pendiente (fuera de alcance): `propertyDetail.ts`, ChatPanel, CoTenantsCard, Inbox y admin siguen formateando en la zona del navegador; el `datetime-local` se interpreta en la hora del navegador.

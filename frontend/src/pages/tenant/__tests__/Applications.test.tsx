@@ -88,7 +88,7 @@ describe('Mis solicitudes', () => {
     renderPage();
     const proposed = await rowOf('Piso en Chamberí');
     expect(proposed).toHaveTextContent('1450 €');
-    expect(proposed).toHaveTextContent(/El propietario te propone visitarlo el martes, 12 de marzo a las \d{2}:00/);
+    expect(proposed).toHaveTextContent('El propietario te propone visitarlo el martes, 12 de marzo a las 10:00');
     expect(proposed).toHaveTextContent('Tu mensaje');
     expect(proposed).toHaveTextContent('Somos dos y trabajamos en Madrid.');
     expect(within(proposed).getByRole('button', { name: 'Aceptar visita' })).toBeInTheDocument();
@@ -207,7 +207,7 @@ describe('Mis solicitudes', () => {
     renderPage();
     const fromLandlord = await rowOf('Loft en Chueca');
     expect(fromLandlord).toHaveTextContent(
-      /El propietario propone cambiar la visita al viernes, 22 de marzo a las \d{2}:00\. Mientras no aceptes, sigue en pie la del miércoles, 20 de marzo/,
+      'El propietario propone cambiar la visita al viernes, 22 de marzo a las 10:00. Mientras no aceptes, sigue en pie la del miércoles, 20 de marzo a las 17:30',
     );
     expect(within(fromLandlord).getByRole('button', { name: 'Aceptar visita' })).toBeInTheDocument();
 
