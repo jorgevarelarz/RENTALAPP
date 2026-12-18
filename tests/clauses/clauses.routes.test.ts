@@ -9,8 +9,21 @@ describe("GET /api/clauses", () => {
     expect(Array.isArray(res.body.items)).toBe(true);
     const igvs = res.body.items.find((i: any) => i.id === "fianza_autonomica");
     expect(igvs).toBeTruthy();
-    // paramsMeta debe existir aunque sea objeto vacío (por nuestra serialización)
-    expect(igvs.paramsMeta).toBeDefined();
+    // paramsMeta es un objeto (sin campos si la cláusula no tiene parámetros), nunca "unknown"
+    expect(igvs.paramsMeta.type).toBe("object");
+    expect(igvs.paramsMeta.type).not.toBe("unknown");
+  });
+
+  it("serializa los parámetros de mascotas", async () => {
+    const res = await request(app).get("/api/clauses?region=galicia&version=1.0.0").expect(200);
+    const mascotas = res.body.items.find((i: any) => i.id === "mascotas");
+    expect(mascotas.paramsMeta).toEqual({
+      type: "object",
+      fields: {
+        permitidas: { type: "boolean" },
+        limite: { type: "number", int: true, min: 0, max: 3, default: 0 },
+      },
+    });
   });
 
   it("falla si version no es soportada", async () => {
