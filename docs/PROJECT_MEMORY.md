@@ -1543,3 +1543,10 @@ Rules:
 - Tests con horas concretas, sin `\d{2}`: `ApplicantsModal.test.tsx` (17:30 / 10:00) y `pages/tenant/__tests__/Applications.test.tsx` (10:00 y 17:30).
 - Verificación: vitest completo 77 ficheros / 323 tests verde con `TZ=UTC` y `TZ=Europe/Madrid`; jest 109 suites / 552 tests; `tsc --noEmit`, lint, build del frontend e institution-frontend OK.
 - Pendiente (fuera de alcance): `propertyDetail.ts`, ChatPanel, CoTenantsCard, Inbox y admin siguen formateando en la zona del navegador; el `datetime-local` se interpreta en la hora del navegador.
+
+## 2026-12-18 — FAC-164: zod 4.6.7 en el backend (Claude Code, builder de la fábrica)
+- `package.json`/`package-lock.json` raíz: zod `^4.6.7` (lock editado a mano; aviso GHSA-mrhx-c7xc-m3w5). El frontend sigue en zod 3 (otra tarea).
+- `zodToMeta` (`src/policies/clauses/index.ts`) lee `_def.type` / `minValue` / `maxValue` / `isInt` de zod 4; ±Infinity y ±MAX_SAFE_INTEGER no se envían como límite, así la salida es la de zod 3.
+- `env.ts`: `PORT` `.default(3000)` (zod 4 no pasa el default por el transform). `contract.controller`: `z.record(z.string(), z.any())`. `tenantPro /consent`: responde `{issues, name:'ZodError'}` explícito (en zod 4 `issues` no es enumerable). `validate.ts`: `ZodType`. `catalog.v1.ts`: `ZodType<any>` (con `ZodTypeAny` de zod 4, `render: p =>` infiere `unknown`).
+- Tests de forma nuevos (pasan con zod 3 y con zod 4): `tests/unit/clauseParamsMeta.test.ts`, `tests/unit/env.test.ts`, `src/__tests__/assistant.validation.test.ts`, `tests/properties/property.validation.test.ts`, casos nuevos en `clauses.routes`, `create-contract` y `tenantPro`.
+- Verificación: el contenedor de pruebas aún tenía zod 3.25.76 instalado; se comprobó contra zod 4 cambiando los imports a `zod/v4` (subpath que trae 3.25.x) solo dentro del contenedor: `tsc --noEmit` limpio y tests verdes. Los textos por defecto de zod dentro de `details` cambian (inglés); `error`/`message` y la forma, no.

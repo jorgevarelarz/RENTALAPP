@@ -31,7 +31,7 @@ router.post(
   authorizeRoles('tenant'),
   asyncHandler(async (req, res) => {
     const parsed = ConsentSchema.safeParse(req.body);
-    if (!parsed.success) return res.status(400).json(parsed.error);
+    if (!parsed.success) return res.status(400).json({ issues: parsed.error.issues, name: 'ZodError' });
     const u = (await User.findById((req as any).user?.id || (req as any).user?._id)) as any;
     if (!u) return res.sendStatus(404);
     u.tenantPro = u.tenantPro || ({} as any);
