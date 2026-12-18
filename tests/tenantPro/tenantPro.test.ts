@@ -40,12 +40,13 @@ describe('Tenant PRO flows', () => {
       .post('/api/tenant-pro/consent')
       .set('x-user-id', tenantId.toString())
       .set('x-user-role', 'tenant')
-      .send({ consent: false })
+      .send({ consent: false, version: 'v1' })
       .expect(400);
 
     expect(res.body.name).toBe('ZodError');
     expect(Array.isArray(res.body.issues)).toBe(true);
     expect(res.body.issues.length).toBeGreaterThan(0);
+    expect(res.body.issues.map((i: any) => i.path)).toContainEqual(['consent']);
   });
 
   it('blocks apply when tenant PRO validation missing or insufficient', async () => {
