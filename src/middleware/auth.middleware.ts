@@ -3,21 +3,41 @@ import jwt from 'jsonwebtoken';
 import mongoose from 'mongoose';
 import { getJwtSecret } from '../utils/getJwtSecret';
 import { User } from '../models/user.model';
+import { OAUTH_COOKIE_AUDIENCE, OAUTH_COOKIE_ISSUER } from '../services/oauth.service';
 
 const EFFECTIVE_JWT_SECRET = getJwtSecret();
 
 export const SESSION_EXPIRED = 'Tu sesión ha caducado. Vuelve a iniciar sesión.';
 
 /**
+ * Id de un token de sesión, o `null` si el token no es de sesión: tiene que ser un objeto, no
+ * llevar el `aud`/`iss` de la cookie de OAuth (mismo secreto, otro uso) y traer un `id`/`_id`
+ * que sea un ObjectId. Así un token firmado para otra cosa no se cuela como sesión.
+ */
+const sessionTokenId = (decoded: unknown): string | null => {
+  if (!decoded || typeof decoded !== 'object') return null;
+  const claims = decoded as Record<string, any>;
+  const aud = claims.aud;
+  if (aud === OAUTH_COOKIE_AUDIENCE || (Array.isArray(aud) && aud.includes(OAUTH_COOKIE_AUDIENCE))) return null;
+  if (claims.iss === OAUTH_COOKIE_ISSUER) return null;
+  const id = claims._id || claims.id;
+  if (!id) return null;
+  const value = String(id);
+  return mongoose.isValidObjectId(value) ? value : null;
+};
+
+/**
  * Lee la cuenta del token: versión de sesión (`tokenVersion`), rol e `isVerified`.
  * El token es de la versión vigente si coincide con `tokenVersion`; tokens anteriores a esta
  * comprobación no llevan `tv` y cuentan como versión 0, igual que los usuarios sin el campo.
  * Si la cuenta ya no existe (borrada), el token deja de valer igual que uno revocado.
+ * Un token que no es de sesión (ver `sessionTokenId`) cuenta como revocado.
  * Sin conexión a Mongo no se comprueba (la ruta fallará igualmente al consultar la base).
  */
 const loadSessionUser = async (decoded: any): Promise<{ revoked: boolean; user?: any }> => {
-  const id = decoded?._id || decoded?.id;
-  if (mongoose.connection.readyState !== 1 || !id || !mongoose.isValidObjectId(id)) return { revoked: false };
+  const id = sessionTokenId(decoded);
+  if (!id) return { revoked: true };
+  if (mongoose.connection.readyState !== 1) return { revoked: false };
   const user = await User.findById(id).select('tokenVersion role isVerified').lean();
   if (!user) return { revoked: true };
   const revoked = (Number((user as any).tokenVersion) || 0) !== (Number(decoded.tv) || 0);
@@ -56,6 +76,10 @@ export const authenticate = async (req: Request, res: Response, next: NextFuncti
   try {
     decoded = jwt.verify(token, EFFECTIVE_JWT_SECRET) as any;
   } catch {
+    return res.status(401).json({ error: 'Token inválido', code: 'invalid_token' });
+  }
+  // Solo tokens de sesión: el de la cookie de OAuth (u otro sin id de usuario) no da acceso
+  if (!sessionTokenId(decoded)) {
     return res.status(401).json({ error: 'Token inválido', code: 'invalid_token' });
   }
   let sessionUser: any;
@@ -109,6 +133,7 @@ export const optionalAuthenticate = async (req: Request, res: Response, next: Ne
   if (!token) return next();
   try {
     const decoded = jwt.verify(token, EFFECTIVE_JWT_SECRET);
+    if (!sessionTokenId(decoded)) return next();
     if ((await loadSessionUser(decoded)).revoked) return next();
   } catch {
     return next();

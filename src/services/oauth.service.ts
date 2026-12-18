@@ -32,8 +32,8 @@ type SocialProfile = {
 export class OAuthAccountNotFoundError extends Error {}
 export class OAuthConfigurationError extends Error {}
 
-const OAUTH_COOKIE_ISSUER = 'rentalapp';
-const OAUTH_COOKIE_AUDIENCE = 'rentalapp-oauth';
+export const OAUTH_COOKIE_ISSUER = 'rentalapp';
+export const OAUTH_COOKIE_AUDIENCE = 'rentalapp-oauth';
 
 export function sanitizeOAuthRedirect(value: unknown, role: PublicRole = 'tenant') {
   const fallback = role === 'landlord' ? '/landlord' : role === 'pro' ? '/pro' : '/tenant';
