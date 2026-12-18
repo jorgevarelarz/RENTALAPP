@@ -38,8 +38,8 @@ describe("Terminar, activar y enviar avisos exige permiso de gestión", () => {
   afterAll(disconnectDb);
   beforeEach(async () => {
     await seedContractParties({ agencyId: AGENCY_ID });
-    reminderSpy = jest.spyOn(notification, "sendRentReminderEmail").mockResolvedValue(undefined as any);
-    renewalSpy = jest.spyOn(notification, "sendContractRenewalNotification").mockResolvedValue(undefined as any);
+    reminderSpy = jest.spyOn(notification, "sendRentReminderEmail").mockResolvedValue("sent");
+    renewalSpy = jest.spyOn(notification, "sendContractRenewalNotification").mockResolvedValue("sent");
   });
   afterEach(async () => {
     jest.restoreAllMocks();
@@ -134,5 +134,29 @@ describe("Terminar, activar y enviar avisos exige permiso de gestión", () => {
     const res = await as(request(app).post(`/api/contracts/${id}/renew`), LANDLORD_ID, "landlord").send().expect(429);
     expect(res.body).toEqual({ error: "renewal_notice_too_soon" });
     expect(renewalSpy).toHaveBeenCalledTimes(calls);
+  });
+
+  it("si el recordatorio no sale, no consume el límite y se puede reintentar enseguida", async () => {
+    const id = await createContract("active");
+    reminderSpy.mockResolvedValueOnce("failed");
+    const first = await as(request(app).post(`/api/contracts/${id}/remind`), LANDLORD_ID, "landlord").send();
+    expect(first.status).toBe(502);
+    expect(first.body).toEqual({ error: "rent_reminder_failed" });
+    const c: any = await Contract.findById(id).lean();
+    expect((c.history || []).some((h: any) => h.action === "rentReminderSent")).toBe(false);
+    await as(request(app).post(`/api/contracts/${id}/remind`), LANDLORD_ID, "landlord").send().expect(200);
+    expect(reminderSpy).toHaveBeenCalledTimes(2);
+  });
+
+  it("si ningún aviso de renovación sale, no consume el límite y se puede reintentar enseguida", async () => {
+    const id = await createContract("active");
+    renewalSpy.mockResolvedValue("not_configured");
+    const first = await as(request(app).post(`/api/contracts/${id}/renew`), LANDLORD_ID, "landlord").send();
+    expect(first.status).toBe(502);
+    expect(first.body).toEqual({ error: "renewal_notice_failed" });
+    const c: any = await Contract.findById(id).lean();
+    expect((c.history || []).some((h: any) => h.action === "renewalNoticeSent")).toBe(false);
+    renewalSpy.mockResolvedValue("sent");
+    await as(request(app).post(`/api/contracts/${id}/renew`), LANDLORD_ID, "landlord").send().expect(200);
   });
 });

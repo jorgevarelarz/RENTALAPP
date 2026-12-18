@@ -317,6 +317,7 @@ Rules:
 - Status: done
 - Files touched: `src/utils/contractAccess.ts` (nuevo `ensureCanManageContract`; la comprobación de agencia gestora pasa a `ensureManagingAgency`, interna y compartida), `src/controllers/contract.terminate.controller.ts`, `src/controllers/contract.lifecycle.controller.ts`, `src/controllers/contract.notify.controller.ts` (`NOTIFY_COOLDOWN_MS`, 429 `reminder_too_soon` / `renewal_notice_too_soon` a partir de `contract.history`), `tests/contracts/contract.manage-permissions.test.ts`, `tests/unit/contractAccess.manage.test.ts`.
 - Verification: backend jest 111/111 suites, 567/567 tests; `tsc --noEmit` ok; frontend lint + 323 tests + build ok; institution-frontend build ok.
+- Revisión (2.ª vuelta): `remind`/`renew` miran el `EmailDelivery` que devuelven los helpers de correo (no lanzan). Sin `'sent'` (en `renew`, ninguno `'sent'`) responden 502 `rent_reminder_failed`/`renewal_notice_failed` sin grabar historial, así que se puede reintentar enseguida. Tests nuevos en `tests/contracts/contract.manage-permissions.test.ts`. Backend jest 111/111 suites, 569/569 tests; tsc, frontend y institution-frontend ok.
 - Findings: el límite de 24 h no es atómico (se acepta); si hace falta, campo `lastRentReminderAt` con actualización condicional en otra tarea. El inquilino ya no puede pedir la rescisión por la API: queda para otra tarea.
 
 ### 2026-06-12 - Codex - Audit cleanup and verification after Claude changes
