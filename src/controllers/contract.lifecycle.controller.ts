@@ -2,14 +2,15 @@ import { Request, Response } from "express";
 import { Contract } from "../models/contract.model";
 import { transitionContract } from "../services/contractState";
 import { recordContractHistory } from "../utils/history";
-import { ensureCanReadContract } from "../utils/contractAccess";
+import { ensureCanManageContract } from "../utils/contractAccess";
 import { sendRouteError } from "../utils/routeError";
 
 export async function activate(req: Request, res: Response) {
   const { id } = req.params;
 
   try {
-    await ensureCanReadContract({ contractId: id, user: (req as any).user });
+    // Solo el propietario, la agencia gestora o un admin pueden activarlo (el inquilino no)
+    await ensureCanManageContract({ contractId: id, user: (req as any).user });
     const c = await Contract.findById(id);
     if (!c) {
       return res.status(404).json({ error: "contract_not_found" });
