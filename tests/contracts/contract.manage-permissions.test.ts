@@ -159,4 +159,28 @@ describe("Terminar, activar y enviar avisos exige permiso de gestión", () => {
     renewalSpy.mockResolvedValue("sent");
     await as(request(app).post(`/api/contracts/${id}/renew`), LANDLORD_ID, "landlord").send().expect(200);
   });
+
+  it("si el aviso de renovación solo llega a una parte, lo informa y el reintento solo envía a la que falló", async () => {
+    const id = await createContract("active");
+    const landlordEmail = `casero-${LANDLORD_ID}@test.com`;
+    const tenantEmail = `inquilina-${TENANT_ID}@test.com`;
+    renewalSpy.mockImplementation(async (to: string) => (to === tenantEmail ? "failed" : "sent"));
+
+    const first = await as(request(app).post(`/api/contracts/${id}/renew`), LANDLORD_ID, "landlord").send();
+    expect(first.status).toBe(207);
+    expect(first.body).toEqual({ error: "renewal_notice_partial", sent: ["landlord"], failed: ["tenant"] });
+
+    renewalSpy.mockClear();
+    renewalSpy.mockResolvedValue("sent");
+    const retry = await as(request(app).post(`/api/contracts/${id}/renew`), LANDLORD_ID, "landlord").send();
+    expect(retry.status).toBe(200);
+    expect(renewalSpy).toHaveBeenCalledTimes(1);
+    expect(renewalSpy.mock.calls[0][0]).toBe(tenantEmail);
+    expect(renewalSpy).not.toHaveBeenCalledWith(landlordEmail, expect.anything(), expect.anything());
+
+    renewalSpy.mockClear();
+    const third = await as(request(app).post(`/api/contracts/${id}/renew`), LANDLORD_ID, "landlord").send().expect(429);
+    expect(third.body).toEqual({ error: "renewal_notice_too_soon" });
+    expect(renewalSpy).not.toHaveBeenCalled();
+  });
 });
