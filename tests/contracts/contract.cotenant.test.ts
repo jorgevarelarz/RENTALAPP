@@ -513,4 +513,137 @@ describe('Co-tenants flows', () => {
       expect((await ContractParty.findById(party._id).lean())?.status).toBe('JOINED');
     });
   });
+
+  describe('co-tenant sign', () => {
+    const tenantId = '507f1f77bcf86cd7994390b1';
+    const landlordId = '507f1f77bcf86cd7994390b2';
+    const coId = '507f1f77bcf86cd7994390b3';
+    const asUser = (req: request.Test, id = coId) =>
+      req.set('x-user-id', id).set('x-user-role', 'tenant').set('x-user-verified', 'true');
+
+    const setup = async (contractState: Record<string, unknown> = {}) => {
+      await makeUser(tenantId, 'tenant', 'main11@test.com');
+      await makeUser(landlordId, 'landlord', 'owner11@test.com');
+      await makeUser(coId, 'tenant', 'co11@test.com');
+      const property = await makeProperty(landlordId);
+      const created = await makeContract(landlordId, tenantId, String(property._id));
+      if (Object.keys(contractState).length) {
+        await Contract.updateOne({ _id: created._id }, contractState);
+      }
+      const party = await ContractParty.create({
+        contractId: created._id,
+        role: 'TENANT',
+        email: 'co11@test.com',
+        status: 'JOINED',
+        userId: new mongoose.Types.ObjectId(coId),
+      });
+      const contract = (await Contract.findById(created._id).lean())!;
+      return { contract, party, url: `/api/contracts/${created._id}/tenants/${party._id}/sign` };
+    };
+
+    const expectUnchanged = async (contract: any, partyId: unknown) => {
+      const storedContract = await Contract.findById(contract._id).lean();
+      expect(storedContract?.status).toBe(contract.status);
+      expect(storedContract?.signedByTenant).toBe(contract.signedByTenant);
+      expect(storedContract?.signedAt).toEqual(contract.signedAt);
+      const storedParty = await ContractParty.findById(partyId).lean();
+      expect(storedParty?.status).toBe('JOINED');
+      expect(storedParty?.signedAt).toBeUndefined();
+    };
+
+    it('rejects a joined co-tenant signing a terminated contract and leaves everything unchanged', async () => {
+      const { contract, party, url } = await setup({ status: 'terminated' });
+      const res = await asUser(request(app).post(url));
+      expect(res.status).toBe(409);
+      expect(res.body.error).toBe('contract_not_signable');
+      expect(contract.status).toBe('terminated');
+      await expectUnchanged(contract, party._id);
+    });
+
+    it('rejects signing an active contract', async () => {
+      const { contract, party, url } = await setup();
+      expect(contract.status).toBe('active');
+      const res = await asUser(request(app).post(url));
+      expect(res.status).toBe(409);
+      expect(res.body.error).toBe('contract_not_signable');
+      await expectUnchanged(contract, party._id);
+    });
+
+    it('rejects signing a legacy cancelled contract', async () => {
+      const { contract, party, url } = await setup({ status: 'cancelled' });
+      const res = await asUser(request(app).post(url));
+      expect(res.status).toBe(409);
+      expect(res.body.error).toBe('contract_not_signable');
+      await expectUnchanged(contract, party._id);
+    });
+
+    const pending = { status: 'pending_signature', signedByLandlord: true, signedByTenant: false, $unset: { signedAt: 1 } };
+
+    it('lets the last co-tenant sign a pending contract and moves it to signed', async () => {
+      const { contract, party, url } = await setup(pending);
+      await ContractParty.create({
+        contractId: contract._id,
+        role: 'TENANT',
+        email: 'main11@test.com',
+        status: 'SIGNED',
+        signedAt: new Date(),
+        userId: new mongoose.Types.ObjectId(tenantId),
+      });
+      const res = await asUser(request(app).post(url));
+      expect(res.status).toBe(200);
+      expect(res.body).toEqual({ ok: true, contractStatus: 'signed' });
+      const storedParty = await ContractParty.findById(party._id).lean();
+      expect(storedParty?.status).toBe('SIGNED');
+      expect(storedParty?.signedAt).toBeInstanceOf(Date);
+      const storedContract = await Contract.findById(contract._id).lean();
+      expect(storedContract?.status).toBe('signed');
+      expect(storedContract?.signedByTenant).toBe(true);
+      expect(storedContract?.signedAt).toBeInstanceOf(Date);
+    });
+
+    it('keeps the contract pending while another co-tenant has not signed', async () => {
+      const { contract, party, url } = await setup(pending);
+      await ContractParty.create({
+        contractId: contract._id,
+        role: 'TENANT',
+        email: 'other11@test.com',
+        status: 'JOINED',
+        userId: new mongoose.Types.ObjectId(),
+      });
+      const res = await asUser(request(app).post(url));
+      expect(res.status).toBe(200);
+      expect(res.body).toEqual({ ok: true, contractStatus: 'pending_signature' });
+      expect((await ContractParty.findById(party._id).lean())?.status).toBe('SIGNED');
+      const storedContract = await Contract.findById(contract._id).lean();
+      expect(storedContract?.status).toBe('pending_signature');
+      expect(storedContract?.signedByTenant).toBe(false);
+    });
+
+    it('only the party owner can sign', async () => {
+      const { contract, party, url } = await setup(pending);
+      const otherId = '507f1f77bcf86cd7994390b4';
+      await makeUser(otherId, 'tenant', 'other11@test.com');
+      const forbidden = await asUser(request(app).post(url), otherId);
+      expect(forbidden.status).toBe(403);
+      expect(forbidden.body.error).toBe('forbidden');
+      await expectUnchanged(contract, party._id);
+
+      // Una participación de otro contrato no se firma por esta ruta.
+      const foreign = await ContractParty.create({
+        contractId: new mongoose.Types.ObjectId(),
+        role: 'TENANT',
+        email: 'co11@test.com',
+        status: 'JOINED',
+        userId: new mongoose.Types.ObjectId(coId),
+      });
+      const notFound = await asUser(request(app).post(`/api/contracts/${contract._id}/tenants/${foreign._id}/sign`));
+      expect(notFound.status).toBe(404);
+      expect((await ContractParty.findById(foreign._id).lean())?.status).toBe('JOINED');
+
+      await ContractParty.updateOne({ _id: party._id }, { status: 'SIGNED' });
+      const again = await asUser(request(app).post(url));
+      expect(again.status).toBe(400);
+      expect(again.body.error).toBe('already_signed');
+    });
+  });
 });
