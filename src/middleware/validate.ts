@@ -1,18 +1,18 @@
 import { Request, Response, NextFunction } from 'express';
 import { validationResult } from 'express-validator';
-import type { ZodSchema } from 'zod';
+import type { ZodType } from 'zod';
 
 type Middleware = (req: Request, res: Response, next: NextFunction) => void;
 
-export function validate(schema: ZodSchema<any>): Middleware;
+export function validate(schema: ZodType<any>): Middleware;
 export function validate(req: Request, res: Response, next: NextFunction): void;
 export function validate(
-  arg1: ZodSchema<any> | Request,
+  arg1: ZodType<any> | Request,
   arg2?: Response,
   arg3?: NextFunction,
 ): Middleware | void {
-  if (arg1 && typeof (arg1 as ZodSchema<any>).safeParse === 'function') {
-    const schema = arg1 as ZodSchema<any>;
+  if (arg1 && typeof (arg1 as ZodType<any>).safeParse === 'function') {
+    const schema = arg1 as ZodType<any>;
     return (req: Request, res: Response, next: NextFunction) => {
       const result = schema.safeParse(req.body);
       if (!result.success) {

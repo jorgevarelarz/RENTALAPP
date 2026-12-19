@@ -1549,3 +1549,10 @@ Rules:
 - Tests: nuevo `describe('co-tenant sign')` en `tests/contracts/contract.cotenant.test.ts` (6 casos).
 - Verificación: jest 109 suites / 558 tests; `tsc --noEmit`; lint, 77 ficheros / 323 tests y build del frontend; build de institution-frontend. Todo OK.
 - Pendiente (fuera de alcance): `signContractAction` también asigna `contract.status` sin pasar por las transiciones.
+
+## 2026-12-18 — FAC-164: zod 4.6.7 en el backend (Claude Code, builder de la fábrica)
+- `package.json`/`package-lock.json` raíz: zod `^4.6.7` (lock editado a mano; aviso GHSA-mrhx-c7xc-m3w5). El frontend sigue en zod 3 (otra tarea).
+- `zodToMeta` (`src/policies/clauses/index.ts`) lee `_def.type` / `minValue` / `maxValue` / `isInt` de zod 4; ±Infinity y ±MAX_SAFE_INTEGER no se envían como límite, así la salida es la de zod 3.
+- `env.ts`: `PORT` `.default(3000)` (zod 4 no pasa el default por el transform). `contract.controller`: `z.record(z.string(), z.any())`. `tenantPro /consent`: responde `{issues, name:'ZodError'}` explícito (en zod 4 `issues` no es enumerable). `validate.ts`: `ZodType`. `catalog.v1.ts`: `ZodType<any>` (con `ZodTypeAny` de zod 4, `render: p =>` infiere `unknown`).
+- Tests de forma nuevos (pasan con zod 3 y con zod 4): `tests/unit/clauseParamsMeta.test.ts`, `tests/unit/env.test.ts`, `src/__tests__/assistant.validation.test.ts`, `tests/properties/property.validation.test.ts`, casos nuevos en `clauses.routes`, `create-contract` y `tenantPro`.
+- Verificación: el contenedor de pruebas aún tenía zod 3.25.76 instalado; se comprobó contra zod 4 cambiando los imports a `zod/v4` (subpath que trae 3.25.x) solo dentro del contenedor: `tsc --noEmit` limpio y tests verdes. Los textos por defecto de zod dentro de `details` cambian (inglés); `error`/`message` y la forma, no.

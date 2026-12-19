@@ -38,39 +38,50 @@ export function getCatalogByRegion(region?: string): Catalog {
   return { ...base, ...regional };
 }
 
-/** Serializa un schema Zod a metadatos simples para formularios del front */
+/**
+ * Límite de un ZodNumber tal como lo escribió el catálogo: zod 4 da ±Infinity si no hay
+ * límite y ±MAX_SAFE_INTEGER si solo hay `.int()`; en esos casos no se envía.
+ */
+function numberBound(value: unknown): number | undefined {
+  if (typeof value !== "number" || !Number.isFinite(value)) return undefined;
+  if (Math.abs(value) === Number.MAX_SAFE_INTEGER) return undefined;
+  return value;
+}
+
+/** Serializa un schema Zod (v4) a metadatos simples para formularios del front */
 export function zodToMeta(schema: ZodTypeAny): any {
   const def: any = (schema as any)?._def;
 
   // Objetos
-  if (def?.typeName === "ZodObject") {
+  if (def?.type === "object") {
     const shape = (schema as any).shape;
     const fields: Record<string, any> = {};
     for (const k of Object.keys(shape)) fields[k] = zodToMeta(shape[k]);
     return { type: "object", fields };
   }
 
-  // Defaults / Effects (unwrap)
-  if (def?.typeName === "ZodDefault") {
+  // Defaults / transformaciones (unwrap)
+  if (def?.type === "default") {
     const inner = zodToMeta(def.innerType);
-    inner.default = def.defaultValue();
+    inner.default = def.defaultValue;
     return inner;
   }
-  if (def?.typeName === "ZodEffects") {
-    return zodToMeta(def.schema);
+  if (def?.type === "pipe") {
+    return zodToMeta(def.in);
   }
 
   // Primitivos
-  if (def?.typeName === "ZodNumber") {
+  if (def?.type === "number") {
+    const num = schema as any;
     return {
       type: "number",
-      int: !!def.checks?.find((c: any) => c.kind === "int"),
-      min: def.checks?.find((c: any) => c.kind === "min")?.value,
-      max: def.checks?.find((c: any) => c.kind === "max")?.value,
+      int: !!num.isInt,
+      min: numberBound(num.minValue),
+      max: numberBound(num.maxValue),
     };
   }
-  if (def?.typeName === "ZodBoolean") return { type: "boolean" };
-  if (def?.typeName === "ZodString") return { type: "string" };
+  if (def?.type === "boolean") return { type: "boolean" };
+  if (def?.type === "string") return { type: "string" };
 
   return { type: "unknown" };
 }

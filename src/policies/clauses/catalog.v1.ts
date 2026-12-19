@@ -1,8 +1,8 @@
-import { z, ZodTypeAny } from "zod";
+import { z, ZodType } from "zod";
 
 export const CLAUSE_POLICY_VERSION = "1.0.0";
 
-export interface ClauseDefinition<T extends ZodTypeAny = ZodTypeAny> {
+export interface ClauseDefinition<T extends ZodType<any> = ZodType<any>> {
   readonly id: string;
   readonly version: string;
   readonly label: string;
