@@ -13,6 +13,7 @@ import {
   OAUTH_COOKIE_ISSUER,
 } from '../../src/services/oauth.service';
 import { getJwtSecret } from '../../src/utils/getJwtSecret';
+import { optionalAuthenticate } from '../../src/middleware/auth.middleware';
 
 let app: any;
 let mongo: MongoMemoryServer | undefined;
@@ -143,5 +144,19 @@ describe('authenticate solo acepta tokens de sesión', () => {
       .get('/api/properties')
       .set('Authorization', `Bearer ${cookieToken}`);
     expect(res.status).toBe(200);
+  });
+
+  it('optionalAuthenticate sigue sin req.user con el token de OAuth', async () => {
+    const { cookieToken } = createOAuthFlow('google', 'login', 'landlord', '/');
+    const req: any = { headers: { authorization: `Bearer ${cookieToken}` } };
+    const res: any = { status: jest.fn().mockReturnThis(), json: jest.fn().mockReturnThis() };
+    const next = jest.fn();
+
+    await optionalAuthenticate(req, res, next);
+
+    expect(next).toHaveBeenCalledTimes(1);
+    expect(next).toHaveBeenCalledWith();
+    expect(req.user).toBeUndefined();
+    expect(res.status).not.toHaveBeenCalled();
   });
 });

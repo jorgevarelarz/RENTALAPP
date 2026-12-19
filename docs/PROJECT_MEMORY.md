@@ -1548,6 +1548,6 @@ Rules:
 - El JWT de la cookie de `/api/auth/oauth/google/start` (mismo secreto) pasaba por `authenticate` con `id: undefined` y servía en `POST /api/uploads/images` o `POST /api/contracts/demo`.
 - `src/middleware/auth.middleware.ts`: nueva `sessionTokenId(decoded)` (objeto, sin `aud`/`iss` de OAuth, `id`/`_id` ObjectId). `authenticate` responde 401 `invalid_token` si da `null`; `loadSessionUser` lo trata como revocado; `optionalAuthenticate` sigue como anónimo. Sin Mongo conectado no se consulta la base (igual que antes).
 - `src/services/oauth.service.ts`: exporta `OAUTH_COOKIE_ISSUER` y `OAUTH_COOKIE_AUDIENCE` (mismo valor).
-- Test nuevo `tests/auth/session-token-scope.test.ts` (8 casos; 5 fallan sin el filtro).
-- Verificación: jest 110 suites / 560 tests; `tsc --noEmit` OK; frontend lint + 77 ficheros / 323 tests + build OK; institution-frontend build OK.
+- Test nuevo `tests/auth/session-token-scope.test.ts` (9 casos; 5 fallan sin el filtro). Tras la revisión, uno llama a `optionalAuthenticate` directamente con req/res simulados y comprueba que `req.user` queda sin definir (con el middleware de main falla: ponía `req.user` con `id: undefined`).
+- Verificación: jest 110 suites / 561 tests; `tsc --noEmit` OK; frontend lint + 77 ficheros / 323 tests + build OK; institution-frontend build OK.
 - Pendiente (tarea aparte): emitir y exigir `aud: 'rentalapp-session'` en `signAuthToken` cuando caduquen los tokens antiguos.
