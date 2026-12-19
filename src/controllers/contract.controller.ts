@@ -39,7 +39,7 @@ const createContractSchema = z.object({
   deposit: z.number().min(0),
   startDate: z.string().transform((s: string) => new Date(s)),
   endDate: z.string().transform((s: string) => new Date(s)),
-  clauses: z.array(z.object({ id: z.string(), params: z.record(z.any()).default({}) })),
+  clauses: z.array(z.object({ id: z.string(), params: z.record(z.string(), z.any()).default({}) })),
 });
 
 function parsePagination(query: any) {

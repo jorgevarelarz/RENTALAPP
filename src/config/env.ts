@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 const EnvSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
-  PORT: z.string().regex(/^\d+$/).transform(Number).default('3000'),
+  PORT: z.string().regex(/^\d+$/).transform(Number).default(3000),
   MONGO_URL: z.string().optional(),
   MONGO_URI: z.string().optional(),
   JWT_SECRET: z.string().optional(),

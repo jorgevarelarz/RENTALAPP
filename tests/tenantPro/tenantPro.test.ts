@@ -34,6 +34,21 @@ describe('Tenant PRO flows', () => {
     await disconnectDb();
   });
 
+  it('rechaza un consentimiento no válido con la forma de ZodError', async () => {
+    const tenantId = new mongoose.Types.ObjectId();
+    const res = await request(app)
+      .post('/api/tenant-pro/consent')
+      .set('x-user-id', tenantId.toString())
+      .set('x-user-role', 'tenant')
+      .send({ consent: false, version: 'v1' })
+      .expect(400);
+
+    expect(res.body.name).toBe('ZodError');
+    expect(Array.isArray(res.body.issues)).toBe(true);
+    expect(res.body.issues.length).toBeGreaterThan(0);
+    expect(res.body.issues.map((i: any) => i.path)).toContainEqual(['consent']);
+  });
+
   it('blocks apply when tenant PRO validation missing or insufficient', async () => {
     const tenantId = new mongoose.Types.ObjectId();
     const property = await Property.create({
