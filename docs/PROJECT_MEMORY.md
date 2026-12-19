@@ -1569,6 +1569,6 @@ Rules:
 ## 2026-12-19 — FAC-191: solo el propietario del contrato firma como arrendador (Claude Code, builder de la fábrica)
 - `signContractAction` (`src/services/contract.actions.ts`), rama `landlord`: 403 «No estás autorizado para firmar este contrato» si `contract.landlord` no es el usuario, antes del 409 de doble firma y antes de guardar, historial y correo.
 - `signContract` (`src/controllers/contract.controller.ts`) responde `{ message, contract: toContractView(contract.toObject(), user) }`: sin `ibanEncrypted` ni `signature.lockedAt`, y solo el enlace de firma propio.
-- Tests: nuevo `tests/security/contract.sign-ownership.test.ts` (4 casos; fallaban los 4 antes del cambio).
+- Tests: nuevo `tests/security/contract.sign-ownership.test.ts` (4 casos; fallaban los 4 antes del cambio). Tras la revisión, el contrato de prueba con enlaces lleva `signature.lockedAt`, y los dos casos de enlaces fallan si `toContractView` deja de quitarlo (comprobado con un cambio temporal).
 - Verificación: jest 116 suites / 591 tests; e2e smoke 9 tests; `tsc --noEmit`; lint, 77 ficheros / 323 tests y build del frontend; build de institution-frontend. Todo OK.
 - Pendiente (fuera de alcance): el 409 por estado `active`/`terminated` se evalúa antes de la comprobación de parte, así que un ajeno puede deducir ese estado.

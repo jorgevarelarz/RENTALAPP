@@ -41,6 +41,7 @@ describe('Firma del contrato: propiedad y vista de la respuesta', () => {
       provider: 'mock',
       envelopeId: 'env_1',
       status: 'sent',
+      lockedAt: new Date(),
       recipientUrls: { landlordUrl: 'https://l', tenantUrl: 'https://t' },
     },
     ibanEncrypted: 'x',
@@ -93,6 +94,8 @@ describe('Firma del contrato: propiedad y vista de la respuesta', () => {
 
   it('el propietario legítimo firma y solo recibe su enlace', async () => {
     const contract = await createContract(withLinks);
+    // El contrato guardado sí tiene el campo interno: la respuesta debe quitarlo.
+    expect(contract.signature?.lockedAt).toBeInstanceOf(Date);
     const res = await request(app)
       .patch(`/api/contracts/${contract._id}/sign`)
       .set(as(landlordId, 'landlord'))
@@ -120,6 +123,7 @@ describe('Firma del contrato: propiedad y vista de la respuesta', () => {
     expect(res.body.contract.signedByTenant).toBe(true);
     expect(res.body.contract.signature.recipientUrls).toEqual({ tenantUrl: 'https://t' });
     expect(res.body.contract).not.toHaveProperty('ibanEncrypted');
+    expect(res.body.contract.signature).not.toHaveProperty('lockedAt');
     expect(JSON.stringify(res.body)).not.toContain('https://l');
   });
 });
