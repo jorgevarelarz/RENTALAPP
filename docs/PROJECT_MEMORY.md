@@ -1543,3 +1543,11 @@ Rules:
 - Tests con horas concretas, sin `\d{2}`: `ApplicantsModal.test.tsx` (17:30 / 10:00) y `pages/tenant/__tests__/Applications.test.tsx` (10:00 y 17:30).
 - Verificación: vitest completo 77 ficheros / 323 tests verde con `TZ=UTC` y `TZ=Europe/Madrid`; jest 109 suites / 552 tests; `tsc --noEmit`, lint, build del frontend e institution-frontend OK.
 - Pendiente (fuera de alcance): `propertyDetail.ts`, ChatPanel, CoTenantsCard, Inbox y admin siguen formateando en la zona del navegador; el `datetime-local` se interpreta en la hora del navegador.
+
+## 2026-12-19 — FAC-197: authenticate solo acepta tokens de sesión (Claude Code, builder de la fábrica)
+- El JWT de la cookie de `/api/auth/oauth/google/start` (mismo secreto) pasaba por `authenticate` con `id: undefined` y servía en `POST /api/uploads/images` o `POST /api/contracts/demo`.
+- `src/middleware/auth.middleware.ts`: nueva `sessionTokenId(decoded)` (objeto, sin `aud`/`iss` de OAuth, `id`/`_id` ObjectId). `authenticate` responde 401 `invalid_token` si da `null`; `loadSessionUser` lo trata como revocado; `optionalAuthenticate` sigue como anónimo. Sin Mongo conectado no se consulta la base (igual que antes).
+- `src/services/oauth.service.ts`: exporta `OAUTH_COOKIE_ISSUER` y `OAUTH_COOKIE_AUDIENCE` (mismo valor).
+- Test nuevo `tests/auth/session-token-scope.test.ts` (8 casos; 5 fallan sin el filtro).
+- Verificación: jest 110 suites / 560 tests; `tsc --noEmit` OK; frontend lint + 77 ficheros / 323 tests + build OK; institution-frontend build OK.
+- Pendiente (tarea aparte): emitir y exigir `aud: 'rentalapp-session'` en `signAuthToken` cuando caduquen los tokens antiguos.
