@@ -43,27 +43,70 @@ export async function ensureCanReadContract(params: {
 
   if (String(c.landlord) === userId || String(c.tenant) === userId) return;
 
-  if (role === 'agency') {
-    if (String(c.agencyId || '') !== userId) {
-      const err: any = new Error('forbidden');
-      err.status = 403;
-      throw err;
-    }
-    const p: any = await Property.findById(c.property).select('agencyId agencyAccess').lean();
-    const managesStill =
-      p?.agencyAccess === 'manage' &&
-      String(p?.agencyId || '') === userId;
-    if (!managesStill) {
-      const err: any = new Error('forbidden');
-      err.status = 403;
-      throw err;
-    }
-    return;
-  }
+  if (role === 'agency') return ensureManagingAgency(c, userId);
 
   const err: any = new Error('forbidden');
   err.status = 403;
   throw err;
+}
+
+/**
+ * Acciones de gestión (terminar, activar, recordatorios de renta y avisos de renovación):
+ * solo el propietario, la agencia gestora con `agencyAccess: 'manage'` o un admin. El inquilino no.
+ * Se compara el id del usuario con `landlord`, no el rol que trae la petición.
+ */
+export async function ensureCanManageContract(params: {
+  contractId: string;
+  user: AuthUserLike | undefined | null;
+}): Promise<void> {
+  const { contractId, user } = params;
+  const userId = getUserId(user);
+  const role = String((user as any)?.role || '');
+  if (!userId || !role) {
+    const err: any = new Error('unauthorized');
+    err.status = 403;
+    throw err;
+  }
+  if (!Types.ObjectId.isValid(contractId)) {
+    const err: any = new Error('invalid_contract_id');
+    err.status = 400;
+    throw err;
+  }
+
+  if (role === 'admin') return;
+
+  const c: any = await Contract.findById(contractId).select('landlord agencyId property').lean();
+  if (!c) {
+    const err: any = new Error('not_found');
+    err.status = 404;
+    throw err;
+  }
+
+  if (String(c.landlord) === userId) return;
+
+  if (role === 'agency') return ensureManagingAgency(c, userId);
+
+  const err: any = new Error('forbidden');
+  err.status = 403;
+  throw err;
+}
+
+/** La agencia del contrato sigue gestionando el inmueble (`agencyAccess: 'manage'`); si no, 403 `forbidden`. */
+async function ensureManagingAgency(c: any, userId: string): Promise<void> {
+  if (String(c.agencyId || '') !== userId) {
+    const err: any = new Error('forbidden');
+    err.status = 403;
+    throw err;
+  }
+  const p: any = await Property.findById(c.property).select('agencyId agencyAccess').lean();
+  const managesStill =
+    p?.agencyAccess === 'manage' &&
+    String(p?.agencyId || '') === userId;
+  if (!managesStill) {
+    const err: any = new Error('forbidden');
+    err.status = 403;
+    throw err;
+  }
 }
 
 

@@ -1,7 +1,7 @@
 import { Request, Response } from "express";
 import { transitionContract } from "../services/contractState";
 import { recordContractHistory } from "../utils/history";
-import { ensureCanReadContract } from "../utils/contractAccess";
+import { ensureCanManageContract } from "../utils/contractAccess";
 import { sendRouteError } from "../utils/routeError";
 
 export async function terminate(req: Request, res: Response) {
@@ -9,8 +9,8 @@ export async function terminate(req: Request, res: Response) {
   const { reason } = req.body || {};
 
   try {
-    // Solo las partes del contrato (o admin / agencia gestora) pueden terminarlo
-    await ensureCanReadContract({ contractId: id, user: (req as any).user });
+    // Solo el propietario, la agencia gestora o un admin pueden terminarlo (el inquilino no)
+    await ensureCanManageContract({ contractId: id, user: (req as any).user });
     const c = await transitionContract(id, "terminated");
     await recordContractHistory(id, "TERMINATED", (req as any).user?.id, { reason });
     return res.json({ ok: true, status: c.status });
