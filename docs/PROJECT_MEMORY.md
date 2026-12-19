@@ -1544,6 +1544,12 @@ Rules:
 - Verificación: vitest completo 77 ficheros / 323 tests verde con `TZ=UTC` y `TZ=Europe/Madrid`; jest 109 suites / 552 tests; `tsc --noEmit`, lint, build del frontend e institution-frontend OK.
 - Pendiente (fuera de alcance): `propertyDetail.ts`, ChatPanel, CoTenantsCard, Inbox y admin siguen formateando en la zona del navegador; el `datetime-local` se interpreta en la hora del navegador.
 
+## 2026-12-18 — FAC-195: un cotitular ya no firma contratos activos o terminados (Claude Code, builder de la fábrica)
+- `signCoTenant` (`src/controllers/contract.cotenant.controller.ts`) valida antes de escribir: carga el contrato, 409 `contract_not_signable` si el estado normalizado es `active`/`terminated` (incluye `completed`/`cancelled`), calcula el siguiente estado contando esta firma y lo valida con `canTransitionContract` (409 `invalid_transition`). Solo entonces guarda participación y contrato.
+- Tests: nuevo `describe('co-tenant sign')` en `tests/contracts/contract.cotenant.test.ts` (6 casos).
+- Verificación: jest 109 suites / 558 tests; `tsc --noEmit`; lint, 77 ficheros / 323 tests y build del frontend; build de institution-frontend. Todo OK.
+- Pendiente (fuera de alcance): `signContractAction` también asigna `contract.status` sin pasar por las transiciones.
+
 ## 2026-12-18 — FAC-164: zod 4.6.7 en el backend (Claude Code, builder de la fábrica)
 - `package.json`/`package-lock.json` raíz: zod `^4.6.7` (lock editado a mano; aviso GHSA-mrhx-c7xc-m3w5). El frontend sigue en zod 3 (otra tarea).
 - `zodToMeta` (`src/policies/clauses/index.ts`) lee `_def.type` / `minValue` / `maxValue` / `isInt` de zod 4; ±Infinity y ±MAX_SAFE_INTEGER no se envían como límite, así la salida es la de zod 3.

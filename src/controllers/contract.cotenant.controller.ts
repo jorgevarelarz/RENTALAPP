@@ -3,7 +3,7 @@ import crypto from 'crypto';
 import { Types } from 'mongoose';
 import { Contract } from '../models/contract.model';
 import { ContractParty } from '../models/contractParty.model';
-import { getNextSigningStatus } from '../domain/contracts/status';
+import { canTransitionContract, getNextSigningStatus, normalizeContractStatus } from '../domain/contracts/status';
 import { AdminRequest } from '../models/adminRequest.model';
 import { User } from '../models/user.model';
 import { Property } from '../models/property.model';
@@ -196,22 +196,34 @@ export const signCoTenant = async (req: Request, res: Response) => {
     if (party.status !== 'JOINED') {
       return res.status(400).json({ error: 'not_joined' });
     }
+    // Todo se valida antes de escribir: un contrato en vigor o cerrado no vuelve a estar «en firma».
+    const contract = await Contract.findById(id);
+    if (!contract) return res.status(404).json({ error: 'Contrato no encontrado' });
+    const current = normalizeContractStatus(contract.status);
+    if (current === 'active' || current === 'terminated') {
+      return res.status(409).json({ error: 'contract_not_signable' });
+    }
+    const tenants = await ContractParty.find({ contractId: contract._id, role: 'TENANT' });
+    const allSigned =
+      tenants.length > 0 && tenants.every(t => String(t._id) === String(party._id) || t.status === 'SIGNED');
+    const next = getNextSigningStatus({
+      signedByTenant: contract.signedByTenant || allSigned,
+      signedByLandlord: contract.signedByLandlord,
+    });
+    // canTransitionContract da false si origen y destino coinciden: seguir igual no es una transición.
+    if (next !== current && !canTransitionContract(contract.status, next)) {
+      return res.status(409).json({ error: 'invalid_transition' });
+    }
+
     party.status = 'SIGNED';
     party.signedAt = new Date();
     await party.save();
 
-    const contract = await Contract.findById(id);
-    if (!contract) return res.status(404).json({ error: 'Contrato no encontrado' });
-    const tenants = await ContractParty.find({ contractId: contract._id, role: 'TENANT' });
-    const allSigned = tenants.length > 0 && tenants.every(t => t.status === 'SIGNED');
-    if (allSigned) {
-      contract.signedByTenant = true;
+    if (allSigned) contract.signedByTenant = true;
+    if (next !== current) {
+      contract.status = next;
+      if (next === 'signed') contract.signedAt = new Date();
     }
-    contract.status = getNextSigningStatus({
-      signedByTenant: contract.signedByTenant,
-      signedByLandlord: contract.signedByLandlord,
-    });
-    if (contract.status === 'signed') contract.signedAt = new Date();
     await contract.save();
     res.json({ ok: true, contractStatus: contract.status });
   } catch (err: any) {
