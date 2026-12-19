@@ -252,6 +252,9 @@ export const signContractAction = async (contractId: string, user: { id: string;
       actionLabel = 'signedByTenant';
     }
   } else if (user.role === 'landlord') {
+    if (String(contract.landlord) !== String(user.id)) {
+      throw httpError('No estás autorizado para firmar este contrato', 403);
+    }
     if (contract.signedByLandlord) {
       throw httpError('El arrendador ya ha firmado este contrato', 409);
     }

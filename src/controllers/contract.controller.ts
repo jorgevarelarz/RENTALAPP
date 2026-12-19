@@ -326,7 +326,7 @@ export const signContract = async (req: Request, res: Response) => {
     }
     const userRef = { id: String(user.id), role: String(user.role) };
     const contract = await signContractAction(req.params.id, userRef);
-    res.json({ message: 'Contrato firmado', contract });
+    res.json({ message: 'Contrato firmado', contract: toContractView(contract.toObject(), user as any) });
   } catch (err: any) {
     sendRouteError(res, err, 'contract_sign_failed');
   }
